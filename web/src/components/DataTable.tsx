@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Table, Button, Space } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import type { ColumnsType, TableProps } from 'antd/es/table';
 import { Resizable } from 'react-resizable';
 import { SettingOutlined, FilterOutlined, FunctionOutlined } from '@ant-design/icons';
 import { api } from '../api';
-import type { Column, Dataset, FilterCond, TransformConfig } from '../types';
-import { applyFilters, applyTransform, isNumeric } from '../utils';
+import type { Column, Dataset, FilterCond, Sorter, TransformConfig, ViewConfig } from '../types';
+import { applyFilters, applySorters, applyTransform, isNumeric } from '../utils';
 import ColumnSettings from './ColumnSettings';
 import FilterBuilder from './FilterBuilder';
 import TransformPanel from './TransformPanel';
+import ViewManager from './ViewManager';
 
 function renderCell(value: string, col: Column) {
   if (value === '' || value == null) return <span style={{ color: '#bbb' }}>-</span>;
@@ -49,6 +50,7 @@ export default function DataTable({
   const [widths, setWidths] = useState<Record<string, number>>({});
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [filters, setFilters] = useState<FilterCond[]>([]);
+  const [sorters, setSorters] = useState<Sorter[]>([]);
   const [transform, setTransform] = useState<TransformConfig>({ enabled: false });
   const [settingOpen, setSettingOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -58,7 +60,7 @@ export default function DataTable({
     setWidths((w) => ({ ...w, [key]: Math.round(size.width) }));
   };
 
-  // 数据流：原始 → 变换(map+groupBy聚合) → 筛选 → (排序阶段7) → 渲染
+  // 数据流：变换 → 筛选 → 排序 → 渲染
   const transformedRows = useMemo(
     () => applyTransform(dataset.rows, dataset.columns, transform),
     [dataset, transform],
@@ -66,6 +68,10 @@ export default function DataTable({
   const filteredRows = useMemo(
     () => applyFilters(transformedRows, filters, dataset.columns),
     [transformedRows, filters, dataset.columns],
+  );
+  const sortedRows = useMemo(
+    () => applySorters(filteredRows, sorters, dataset.columns),
+    [filteredRows, sorters, dataset.columns],
   );
 
   const visibleColumns = dataset.columns.filter((c) => !hidden[c.key]);
@@ -78,21 +84,58 @@ export default function DataTable({
       width: w,
       align: isNumeric(col) ? 'right' : 'left',
       ellipsis: true,
+      sorter: true,
+      sortOrder: sorters.find((s) => s.columnKey === col.key)?.order,
       render: (v: string) => renderCell(v, col),
       onHeaderCell: () => ({ width: w, onResize: onResize(col.key) }) as any,
     };
   });
+
+  const onTableChange: TableProps<Record<string, string>>['onChange'] = (
+    _pg,
+    _f,
+    sorter,
+  ) => {
+    const s = Array.isArray(sorter) ? sorter[0] : sorter;
+    if (s && s.order && s.columnKey) {
+      setSorters([{ columnKey: s.columnKey as string, order: s.order as 'ascend' | 'descend' }]);
+    } else {
+      setSorters([]);
+    }
+  };
 
   const handleColumnsChange = async (next: Column[]) => {
     const updated = await api.updateDataset(dataset.id, { columns: next });
     onUpdated(updated);
   };
 
-  const active =
-    (filters.length ? 1 : 0) + (transform.enabled ? 1 : 0);
+  const viewConfig: ViewConfig = {
+    sorters,
+    filters,
+    columnWidths: widths,
+    columnVisibility: hidden,
+    transform,
+  };
+  const applyView = (cfg: ViewConfig) => {
+    setSorters(cfg.sorters ?? []);
+    setFilters(cfg.filters ?? []);
+    setWidths(cfg.columnWidths ?? {});
+    setHidden(cfg.columnVisibility ?? {});
+    setTransform(cfg.transform ?? { enabled: false });
+    setFilterOpen(false);
+    setTransformOpen(false);
+  };
 
   return (
     <>
+      <div style={{ marginBottom: 8 }}>
+        <ViewManager
+          datasetId={dataset.id}
+          viewConfig={viewConfig}
+          onApply={applyView}
+        />
+      </div>
+
       <Space style={{ marginBottom: 8 }}>
         <Button icon={<SettingOutlined />} onClick={() => setSettingOpen(true)}>
           列设置
@@ -112,7 +155,7 @@ export default function DataTable({
           变换
         </Button>
         <span style={{ color: '#888' }}>
-          {filteredRows.length}
+          {sortedRows.length}
           {transform.enabled || filters.length ? ` / ${dataset.rows.length}` : ''} 行
         </span>
       </Space>
@@ -128,7 +171,8 @@ export default function DataTable({
         components={{ header: { cell: ResizableTitle } }}
         rowKey={(_, i) => String(i)}
         columns={columns}
-        dataSource={filteredRows}
+        dataSource={sortedRows}
+        onChange={onTableChange}
         size="small"
         bordered
         scroll={{ x: 'max-content', y: 'calc(100vh - 240px)' }}

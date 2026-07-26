@@ -1,4 +1,4 @@
-import type { Column, FilterCond, TransformConfig } from './types';
+import type { Column, FilterCond, Sorter, TransformConfig } from './types';
 
 export function isNumeric(col: Column): boolean {
   return col.type === 'integer' || col.type === 'number' || col.type === 'percentage';
@@ -55,9 +55,38 @@ export function applyFilters(
   );
 }
 
+/* ============ 排序（按列类型正确比较） ============ */
+
+export function applySorters(
+  rows: Record<string, string>[],
+  sorters: Sorter[],
+  columns: Column[],
+): Record<string, string>[] {
+  const colMap = new Map(columns.map((c) => [c.key, c]));
+  const active = sorters.filter((s) => s.order && colMap.has(s.columnKey));
+  if (!active.length) return rows;
+  const dir = (order: string) => (order === 'ascend' ? 1 : -1);
+  return [...rows].sort((a, b) => {
+    for (const s of active) {
+      const col = colMap.get(s.columnKey)!;
+      const av = a[s.columnKey] ?? '';
+      const bv = b[s.columnKey] ?? '';
+      let cmp = 0;
+      if (isNumeric(col)) {
+        const an = av === '' ? -Infinity : Number(String(av).replace(/%$/, ''));
+        const bn = bv === '' ? -Infinity : Number(String(bv).replace(/%$/, ''));
+        cmp = an - bn;
+      } else {
+        cmp = av.localeCompare(bv, 'zh');
+      }
+      if (cmp !== 0) return cmp * dir(s.order);
+    }
+    return 0;
+  });
+}
+
 /* ============ 列变换 + 合并聚合 ============ */
 
-/** 编译用户 JS 表达式为 (v, row)=>string；编译/执行失败回退原值 */
 export function compileFn(
   code: string,
 ): ((v: string, row: Record<string, string>) => string) | null {
@@ -116,7 +145,6 @@ function formatAgg(n: number, op: string, col: Column): string {
   return String(Math.round(n * 100) / 100);
 }
 
-/** 应用列变换：map(fn+mapping) 覆盖源列值；可选 groupBy 聚合。columns 不变。 */
 export function applyTransform(
   rows: Record<string, string>[],
   columns: Column[],
@@ -128,11 +156,9 @@ export function applyTransform(
 
   const fn = transform.fn ? compileFn(transform.fn) : null;
 
-  // 1) map：覆盖源列值
   const mapped = rows.map((r) => ({ ...r, [src]: applyMap(r[src] ?? '', r, transform, fn) }));
   if (!transform.groupBy) return mapped;
 
-  // 2) groupBy：按源列(已 map)分组聚合
   const aggregations = transform.aggregations ?? {};
   const groups = new Map<string, Record<string, string>[]>();
   for (const r of mapped) {

@@ -30,7 +30,7 @@ export const api = {
     j<{ ok: boolean }>(`/datasets/${id}`, { method: 'DELETE' }),
 
   // —— views ——
-  listViews: (datasetId: number) => j<ViewListItem[]>(`/datasets/${datasetId}/views`),
+  listViews: (datasetId: number) => j<View[]>(`/datasets/${datasetId}/views`),
   createView: (datasetId: number, name: string, config: ViewConfig) =>
     j<View>(`/datasets/${datasetId}/views`, {
       method: 'POST',

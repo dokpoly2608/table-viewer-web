@@ -14,13 +14,12 @@ function deserialize(row: ViewRow) {
   };
 }
 
-// 某数据集下的全部视图（列表轻量，不含 config 明文）
+// 某数据集下的全部视图（含 config，便于前端直接载入）
 router.get('/api/datasets/:id/views', (ctx) => {
-  ctx.body = db
-    .prepare(
-      `SELECT id, dataset_id, name, created_at, updated_at FROM views WHERE dataset_id = ? ORDER BY id ASC`,
-    )
-    .all(ctx.params.id);
+  const rows = db
+    .prepare(`SELECT * FROM views WHERE dataset_id = ? ORDER BY id ASC`)
+    .all(ctx.params.id) as ViewRow[];
+  ctx.body = rows.map(deserialize);
 });
 
 // 创建视图

@@ -103,7 +103,7 @@ export default function App() {
                   {current.row_count} 行 · {current.columns.length} 列
                 </Text>
               </div>
-              <DataTable dataset={current} />
+              <DataTable dataset={current} onUpdated={setCurrent} />
             </>
           ) : (
             <Empty description="选择左侧数据集，或点击「新建数据集」" style={{ marginTop: 80 }} />

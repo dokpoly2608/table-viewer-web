@@ -8,5 +8,8 @@
     "dev:web": "pnpm --filter web dev",
     "build": "pnpm -r run build",
     "install:all": "pnpm install"
+  },
+  "volta": {
+    "node": "20.20.2"
   }
 }

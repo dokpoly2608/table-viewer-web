@@ -1,18 +1,25 @@
 import Koa from 'koa';
 import cors from '@koa/cors';
+import bodyParser from '@koa/bodyparser';
+import { initSchema } from './db.js';
+import datasetsRouter from './routes/datasets.js';
+import viewsRouter from './routes/views.js';
+
+initSchema();
 
 const app = new Koa();
 const PORT = Number(process.env.PORT) || 4000;
 
 app.use(cors());
+app.use(bodyParser());
 
-// 健康检查（阶段1 占位，阶段2 起接入 router）
+app.use(datasetsRouter.routes()).use(datasetsRouter.allowedMethods());
+app.use(viewsRouter.routes()).use(viewsRouter.allowedMethods());
+
 app.use(async (ctx) => {
   if (ctx.path === '/api/health') {
     ctx.body = { ok: true, ts: Date.now() };
-    return;
   }
-  ctx.body = { ok: true, msg: 'markdown2tableview api' };
 });
 
 app.listen(PORT, () => {

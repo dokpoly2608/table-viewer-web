@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import { Table, Button, Space } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Resizable } from 'react-resizable';
-import { SettingOutlined, FilterOutlined } from '@ant-design/icons';
+import { SettingOutlined, FilterOutlined, FunctionOutlined } from '@ant-design/icons';
 import { api } from '../api';
-import type { Column, Dataset, FilterCond } from '../types';
-import { applyFilters, isNumeric } from '../utils';
+import type { Column, Dataset, FilterCond, TransformConfig } from '../types';
+import { applyFilters, applyTransform, isNumeric } from '../utils';
 import ColumnSettings from './ColumnSettings';
 import FilterBuilder from './FilterBuilder';
+import TransformPanel from './TransformPanel';
 
 function renderCell(value: string, col: Column) {
   if (value === '' || value == null) return <span style={{ color: '#bbb' }}>-</span>;
@@ -48,19 +49,26 @@ export default function DataTable({
   const [widths, setWidths] = useState<Record<string, number>>({});
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [filters, setFilters] = useState<FilterCond[]>([]);
+  const [transform, setTransform] = useState<TransformConfig>({ enabled: false });
   const [settingOpen, setSettingOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [transformOpen, setTransformOpen] = useState(false);
 
   const onResize = (key: string) => (_e: unknown, { size }: { size: { width: number } }) => {
     setWidths((w) => ({ ...w, [key]: Math.round(size.width) }));
   };
 
-  const visibleColumns = dataset.columns.filter((c) => !hidden[c.key]);
+  // 数据流：原始 → 变换(map+groupBy聚合) → 筛选 → (排序阶段7) → 渲染
+  const transformedRows = useMemo(
+    () => applyTransform(dataset.rows, dataset.columns, transform),
+    [dataset, transform],
+  );
   const filteredRows = useMemo(
-    () => applyFilters(dataset.rows, filters, dataset.columns),
-    [dataset, filters],
+    () => applyFilters(transformedRows, filters, dataset.columns),
+    [transformedRows, filters, dataset.columns],
   );
 
+  const visibleColumns = dataset.columns.filter((c) => !hidden[c.key]);
   const columns: ColumnsType<Record<string, string>> = visibleColumns.map((col) => {
     const w = widths[col.key] ?? 140;
     return {
@@ -80,6 +88,9 @@ export default function DataTable({
     onUpdated(updated);
   };
 
+  const active =
+    (filters.length ? 1 : 0) + (transform.enabled ? 1 : 0);
+
   return (
     <>
       <Space style={{ marginBottom: 8 }}>
@@ -93,11 +104,22 @@ export default function DataTable({
         >
           筛选{filters.length ? ` (${filters.length})` : ''}
         </Button>
+        <Button
+          icon={<FunctionOutlined />}
+          type={transform.enabled ? 'primary' : 'default'}
+          onClick={() => setTransformOpen((o) => !o)}
+        >
+          变换
+        </Button>
         <span style={{ color: '#888' }}>
-          {filters.length ? `${filteredRows.length} / ${dataset.rows.length} 行` : ''}
+          {filteredRows.length}
+          {transform.enabled || filters.length ? ` / ${dataset.rows.length}` : ''} 行
         </span>
       </Space>
 
+      {transformOpen && (
+        <TransformPanel columns={dataset.columns} transform={transform} onChange={setTransform} />
+      )}
       {filterOpen && (
         <FilterBuilder columns={dataset.columns} filters={filters} onChange={setFilters} />
       )}

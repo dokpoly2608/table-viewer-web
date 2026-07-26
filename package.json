@@ -1,0 +1,12 @@
+{
+  "name": "markdown2tableview",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "pnpm --parallel -r run dev",
+    "dev:server": "pnpm --filter server dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm -r run build",
+    "install:all": "pnpm install"
+  }
+}

@@ -1,0 +1,8 @@
+packages:
+  - server
+  - web
+
+# pnpm10 默认禁用依赖构建脚本，这里显式放行需要原生编译的包
+onlyBuiltDependencies:
+  - better-sqlite3
+  - esbuild

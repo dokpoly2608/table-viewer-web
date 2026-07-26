@@ -1,13 +1,13 @@
-import { useState } from 'react';
-import { Table, Button } from 'antd';
+import { useMemo, useState } from 'react';
+import { Table, Button, Space } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Resizable } from 'react-resizable';
-import { SettingOutlined } from '@ant-design/icons';
+import { SettingOutlined, FilterOutlined } from '@ant-design/icons';
 import { api } from '../api';
-import type { Column, Dataset } from '../types';
+import type { Column, Dataset, FilterCond } from '../types';
+import { applyFilters, isNumeric } from '../utils';
 import ColumnSettings from './ColumnSettings';
-
-const NUMERIC: Column['type'][] = ['integer', 'number', 'percentage'];
+import FilterBuilder from './FilterBuilder';
 
 function renderCell(value: string, col: Column) {
   if (value === '' || value == null) return <span style={{ color: '#bbb' }}>-</span>;
@@ -22,7 +22,6 @@ function renderCell(value: string, col: Column) {
   return value;
 }
 
-// 可拖拽列宽的表头单元格
 function ResizableTitle(props: any) {
   const { onResize, width, ...rest } = props;
   if (!width) return <th {...rest} />;
@@ -48,13 +47,19 @@ export default function DataTable({
 }) {
   const [widths, setWidths] = useState<Record<string, number>>({});
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
+  const [filters, setFilters] = useState<FilterCond[]>([]);
   const [settingOpen, setSettingOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const onResize = (key: string) => (_e: unknown, { size }: { size: { width: number } }) => {
     setWidths((w) => ({ ...w, [key]: Math.round(size.width) }));
   };
 
   const visibleColumns = dataset.columns.filter((c) => !hidden[c.key]);
+  const filteredRows = useMemo(
+    () => applyFilters(dataset.rows, filters, dataset.columns),
+    [dataset, filters],
+  );
 
   const columns: ColumnsType<Record<string, string>> = visibleColumns.map((col) => {
     const w = widths[col.key] ?? 140;
@@ -63,7 +68,7 @@ export default function DataTable({
       dataIndex: col.key,
       key: col.key,
       width: w,
-      align: NUMERIC.includes(col.type) ? 'right' : 'left',
+      align: isNumeric(col) ? 'right' : 'left',
       ellipsis: true,
       render: (v: string) => renderCell(v, col),
       onHeaderCell: () => ({ width: w, onResize: onResize(col.key) }) as any,
@@ -77,16 +82,31 @@ export default function DataTable({
 
   return (
     <>
-      <div style={{ marginBottom: 8 }}>
+      <Space style={{ marginBottom: 8 }}>
         <Button icon={<SettingOutlined />} onClick={() => setSettingOpen(true)}>
           列设置
         </Button>
-      </div>
+        <Button
+          icon={<FilterOutlined />}
+          type={filters.length ? 'primary' : 'default'}
+          onClick={() => setFilterOpen((o) => !o)}
+        >
+          筛选{filters.length ? ` (${filters.length})` : ''}
+        </Button>
+        <span style={{ color: '#888' }}>
+          {filters.length ? `${filteredRows.length} / ${dataset.rows.length} 行` : ''}
+        </span>
+      </Space>
+
+      {filterOpen && (
+        <FilterBuilder columns={dataset.columns} filters={filters} onChange={setFilters} />
+      )}
+
       <Table<Record<string, string>>
         components={{ header: { cell: ResizableTitle } }}
         rowKey={(_, i) => String(i)}
         columns={columns}
-        dataSource={dataset.rows}
+        dataSource={filteredRows}
         size="small"
         bordered
         scroll={{ x: 'max-content', y: 'calc(100vh - 240px)' }}

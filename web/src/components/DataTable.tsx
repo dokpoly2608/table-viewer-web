@@ -176,7 +176,12 @@ export default function DataTable({
         size="small"
         bordered
         scroll={{ x: 'max-content', y: 'calc(100vh - 240px)' }}
-        pagination={false}
+        pagination={{
+          defaultPageSize: 100,
+          pageSizeOptions: [50, 100, 200, 500],
+          showSizeChanger: true,
+          showTotal: (total) => `共 ${total} 行`,
+        }}
       />
       <ColumnSettings
         open={settingOpen}

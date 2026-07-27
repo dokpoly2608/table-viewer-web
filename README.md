@@ -40,6 +40,11 @@ sqlite：`server/data/app.db`（已 gitignore）
 - `datasets`：原始 markdown + 解析后的 `columns`（含类型/千分位）+ `rows`。
 - `views`：绑定数据集的命名视图（`config` = 排序/筛选/列宽/显隐/变换）。
 
+后端默认接受最大 `25mb` 的 JSON 请求，可通过环境变量 `JSON_BODY_LIMIT` 调整，例如：
+```bash
+JSON_BODY_LIMIT=50mb pnpm dev
+```
+
 > 列类型 / 千分位 = **数据集级**（随数据集持久化）；排序 / 筛选 / 列宽 / 显隐 / 变换 = **视图级**（随视图保存）。
 
 ## 目录

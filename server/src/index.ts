@@ -9,9 +9,10 @@ initSchema();
 
 const app = new Koa();
 const PORT = Number(process.env.PORT) || 4000;
+const JSON_BODY_LIMIT = process.env.JSON_BODY_LIMIT || '25mb';
 
 app.use(cors());
-app.use(bodyParser());
+app.use(bodyParser({ jsonLimit: JSON_BODY_LIMIT }));
 
 app.use(datasetsRouter.routes()).use(datasetsRouter.allowedMethods());
 app.use(viewsRouter.routes()).use(viewsRouter.allowedMethods());

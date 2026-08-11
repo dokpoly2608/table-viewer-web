@@ -23,3 +23,7 @@ server/data/*.db-shm
 
 # 任务记录（仅本地留痕，不纳入 git）
 records/
+
+# 启动脚本运行时产物
+.pids/
+logs/

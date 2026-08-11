@@ -6,6 +6,10 @@
     "dev": "pnpm --parallel -r run dev",
     "dev:server": "pnpm --filter server dev",
     "dev:web": "pnpm --filter web dev",
+    "start": "./scripts/start.sh",
+    "stop": "./scripts/stop.sh",
+    "status": "./scripts/status.sh",
+    "log": "./scripts/log.sh",
     "build": "pnpm -r run build",
     "install:all": "pnpm install"
   },

@@ -12,11 +12,14 @@ export function matchFilter(
   col: Column,
 ): boolean {
   const raw = row[col.key] ?? '';
-  if (cond.value === '' && cond.op !== 'notEq') return true;
+  const compareValue = cond.valueMode === 'column'
+    ? row[cond.valueColumnKey ?? ''] ?? ''
+    : cond.value;
+  if (cond.valueMode !== 'column' && compareValue === '' && cond.op !== 'notEq') return true;
 
   if (isNumeric(col)) {
     const n = raw === '' ? NaN : Number(String(raw).replace(/%$/, ''));
-    const v = Number(cond.value);
+    const v = compareValue === '' ? NaN : Number(String(compareValue).replace(/%$/, ''));
     const v2 = cond.value2 !== undefined && cond.value2 !== '' ? Number(cond.value2) : NaN;
     switch (cond.op) {
       case 'eq': return n === v;
@@ -29,12 +32,12 @@ export function matchFilter(
     }
   }
   const s = raw.toLowerCase();
-  const val = String(cond.value).toLowerCase();
+  const val = String(compareValue).toLowerCase();
   switch (cond.op) {
     case 'contains': return s.includes(val);
-    case 'eq': return raw === cond.value;
-    case 'notEq': return raw !== cond.value;
-    case 'startsWith': return raw.startsWith(cond.value);
+    case 'eq': return raw === compareValue;
+    case 'notEq': return raw !== compareValue;
+    case 'startsWith': return raw.startsWith(compareValue);
     default: return true;
   }
 }
@@ -114,6 +117,34 @@ function applyMap(
   fn: ReturnType<typeof compileFn>,
 ): string {
   let v = value;
+  const relation = transform.relation;
+  if (
+    relation?.enabled &&
+    relation.leftColumnKey &&
+    relation.rightColumnKey &&
+    relation.op
+  ) {
+    const left = row[relation.leftColumnKey] ?? '';
+    const right = row[relation.rightColumnKey] ?? '';
+    const leftNumber = Number(String(left).replace(/%$/, ''));
+    const rightNumber = Number(String(right).replace(/%$/, ''));
+    const numeric = left !== '' && right !== '' && !Number.isNaN(leftNumber) && !Number.isNaN(rightNumber);
+    const compare = numeric
+      ? Math.sign(leftNumber - rightNumber)
+      : left.localeCompare(right, 'zh');
+    const matched = relation.op === 'eq'
+      ? compare === 0
+      : relation.op === 'notEq'
+        ? compare !== 0
+        : relation.op === 'gt'
+          ? compare > 0
+          : relation.op === 'gte'
+            ? compare >= 0
+            : relation.op === 'lt'
+              ? compare < 0
+              : compare <= 0;
+    v = matched ? relation.trueValue ?? '' : relation.falseValue ?? '';
+  }
   if (fn) v = fn(v, row);
   if (transform.mapping && v in transform.mapping) {
     v = transform.mapping[v];

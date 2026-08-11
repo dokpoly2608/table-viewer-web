@@ -10,6 +10,14 @@ const AGG_OPTIONS = [
   { label: '计数 count', value: 'count' },
   { label: '首值 first', value: 'first' },
 ];
+const RELATION_OPS = [
+  { label: '等于', value: 'eq' },
+  { label: '不等于', value: 'notEq' },
+  { label: '大于', value: 'gt' },
+  { label: '≥', value: 'gte' },
+  { label: '小于', value: 'lt' },
+  { label: '≤', value: 'lte' },
+];
 
 function mappingToText(m?: Record<string, string>): string {
   if (!m) return '';
@@ -39,6 +47,9 @@ export default function TransformPanel({
 }) {
   const update = (patch: Partial<TransformConfig>) => onChange({ ...transform, ...patch });
   const src = transform.sourceColumn;
+  const relation = transform.relation ?? { enabled: false };
+  const updateRelation = (patch: Partial<typeof relation>) =>
+    update({ relation: { ...relation, ...patch } });
 
   return (
     <div style={{ marginBottom: 8, padding: 8, background: '#fafafa', borderRadius: 4 }}>
@@ -68,6 +79,60 @@ export default function TransformPanel({
             />
             <span>合并相同值（分组聚合）</span>
           </Space>
+
+          <div style={{ marginTop: 8 }}>
+            <Divider style={{ margin: '8px 0' }}>字段关系变换</Divider>
+            <Space wrap>
+              <Switch
+                checked={relation.enabled}
+                onChange={(enabled) =>
+                  updateRelation({
+                    enabled,
+                    leftColumnKey: relation.leftColumnKey ?? columns[0]?.key,
+                    op: relation.op ?? 'eq',
+                    rightColumnKey: relation.rightColumnKey ?? columns[1]?.key ?? columns[0]?.key,
+                  })
+                }
+              />
+              <Select
+                showSearch
+                value={relation.leftColumnKey}
+                style={{ width: 150 }}
+                placeholder="字段 A"
+                options={columns.map((column) => ({ label: column.title, value: column.key }))}
+                onChange={(leftColumnKey) => updateRelation({ leftColumnKey })}
+              />
+              <Select
+                value={relation.op ?? 'eq'}
+                style={{ width: 90 }}
+                options={RELATION_OPS}
+                onChange={(op) => updateRelation({ op })}
+              />
+              <Select
+                showSearch
+                value={relation.rightColumnKey}
+                style={{ width: 150 }}
+                placeholder="字段 B"
+                options={columns.map((column) => ({ label: column.title, value: column.key }))}
+                onChange={(rightColumnKey) => updateRelation({ rightColumnKey })}
+              />
+              <Input
+                value={relation.trueValue ?? ''}
+                style={{ width: 130 }}
+                placeholder="满足时输出"
+                onChange={(event) => updateRelation({ trueValue: event.target.value })}
+              />
+              <Input
+                value={relation.falseValue ?? ''}
+                style={{ width: 130 }}
+                placeholder="不满足时输出"
+                onChange={(event) => updateRelation({ falseValue: event.target.value })}
+              />
+            </Space>
+            <div style={{ marginTop: 4, color: '#888' }}>
+              关系结果会写入“变换列”，之后再执行 JS 函数和显式映射。
+            </div>
+          </div>
 
           <div style={{ marginTop: 8 }}>
             <div style={{ marginBottom: 4 }}>

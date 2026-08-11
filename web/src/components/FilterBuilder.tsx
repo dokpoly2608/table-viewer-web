@@ -17,6 +17,10 @@ const NUM_OPS = [
   { label: '≤', value: 'lte' },
   { label: '介于', value: 'between' },
 ];
+const VALUE_MODES = [
+  { label: '固定值', value: 'literal' },
+  { label: '另一个字段', value: 'column' },
+];
 
 export default function FilterBuilder({
   columns,
@@ -34,7 +38,7 @@ export default function FilterBuilder({
   const add = () =>
     onChange([
       ...filters,
-      { columnKey: columns[0]?.key ?? '', op: 'contains', value: '' },
+      { columnKey: columns[0]?.key ?? '', op: 'contains', value: '', valueMode: 'literal' },
     ]);
   const remove = (i: number) => onChange(filters.filter((_, idx) => idx !== i));
 
@@ -46,8 +50,12 @@ export default function FilterBuilder({
         {filters.map((f, i) => {
           const col = colMap.get(f.columnKey);
           const num = col ? isNumeric(col) : false;
-          const ops = num ? NUM_OPS : TEXT_OPS;
+          const valueMode = f.valueMode ?? 'literal';
+          const ops = (num ? NUM_OPS : TEXT_OPS).filter(
+            (option) => valueMode === 'literal' || option.value !== 'between',
+          );
           const opValid = ops.some((o) => o.value === f.op);
+          const otherColumns = columns.filter((column) => column.key !== f.columnKey);
           return (
             <Space key={i} wrap>
               <Select
@@ -61,6 +69,10 @@ export default function FilterBuilder({
                     columnKey: v,
                     op: newNum ? 'eq' : 'contains',
                     value2: undefined,
+                    valueColumnKey:
+                      f.valueColumnKey === v
+                        ? columns.find((column) => column.key !== v)?.key
+                        : f.valueColumnKey,
                   });
                 }}
               />
@@ -70,13 +82,42 @@ export default function FilterBuilder({
                 options={ops}
                 onChange={(v) => update(i, { op: v })}
               />
-              <Input
-                value={f.value}
-                style={{ width: 130 }}
-                placeholder="值"
-                onChange={(e) => update(i, { value: e.target.value })}
+              <Select
+                value={valueMode}
+                style={{ width: 110 }}
+                options={VALUE_MODES}
+                onChange={(mode) =>
+                  update(i, {
+                    valueMode: mode,
+                    op: mode === 'column' && f.op === 'between' ? 'eq' : f.op,
+                    valueColumnKey:
+                      mode === 'column'
+                        ? f.valueColumnKey ?? otherColumns[0]?.key
+                        : f.valueColumnKey,
+                  })
+                }
               />
-              {f.op === 'between' && (
+              {valueMode === 'column' ? (
+                <Select
+                  showSearch
+                  value={f.valueColumnKey}
+                  style={{ width: 150 }}
+                  placeholder="选择字段"
+                  options={otherColumns.map((column) => ({
+                    label: column.title,
+                    value: column.key,
+                  }))}
+                  onChange={(value) => update(i, { valueColumnKey: value })}
+                />
+              ) : (
+                <Input
+                  value={f.value}
+                  style={{ width: 130 }}
+                  placeholder="值"
+                  onChange={(e) => update(i, { value: e.target.value })}
+                />
+              )}
+              {valueMode === 'literal' && f.op === 'between' && (
                 <Input
                   value={f.value2 ?? ''}
                   style={{ width: 130 }}

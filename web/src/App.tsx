@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Layout, Menu, Button, Empty, Spin, Typography, Popconfirm, message } from 'antd';
-import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import {
+  Layout,
+  Menu,
+  Button,
+  Empty,
+  Spin,
+  Typography,
+  Popconfirm,
+  Modal,
+  Input,
+  message,
+} from 'antd';
+import { PlusOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { api } from './api';
 import type { Dataset, DatasetListItem } from './types';
 import MarkdownInput from './components/MarkdownInput';
@@ -9,29 +20,81 @@ import DataTable from './components/DataTable';
 const { Sider, Content } = Layout;
 const { Title, Text } = Typography;
 
+function parseId(value: string | null) {
+  if (!value) return null;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function readUrlSelection() {
+  const params = new URLSearchParams(window.location.search);
+  const datasetId = parseId(params.get('dataset'));
+  return {
+    datasetId,
+    viewId: datasetId == null ? null : parseId(params.get('view')),
+  };
+}
+
+function writeUrlSelection(datasetId: number | null, viewId: number | null, replace = false) {
+  const url = new URL(window.location.href);
+  if (datasetId == null) {
+    url.searchParams.delete('dataset');
+    url.searchParams.delete('view');
+  } else {
+    url.searchParams.set('dataset', String(datasetId));
+    if (viewId == null) url.searchParams.delete('view');
+    else url.searchParams.set('view', String(viewId));
+  }
+  window.history[replace ? 'replaceState' : 'pushState']({}, '', url);
+}
+
 export default function App() {
   const [list, setList] = useState<DatasetListItem[]>([]);
   const [current, setCurrent] = useState<Dataset | null>(null);
+  const [currentViewId, setCurrentViewId] = useState<number | null>(null);
   const [mode, setMode] = useState<'view' | 'new'>('view');
   const [loading, setLoading] = useState(false);
+  const [renamingDataset, setRenamingDataset] = useState(false);
+  const [datasetName, setDatasetName] = useState('');
 
   const refreshList = async () => setList(await api.listDatasets());
 
-  useEffect(() => {
-    refreshList();
-  }, []);
-
-  const openDataset = async (id: number) => {
+  const openDataset = async (
+    id: number,
+    viewId: number | null = null,
+    historyMode: 'push' | 'replace' | 'none' = 'push',
+  ) => {
     setLoading(true);
     try {
       setCurrent(await api.getDataset(id));
+      setCurrentViewId(viewId);
       setMode('view');
+      if (historyMode !== 'none') {
+        writeUrlSelection(id, viewId, historyMode === 'replace');
+      }
     } catch (e) {
       message.error('加载失败：' + (e as Error).message);
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    refreshList();
+    const openFromUrl = () => {
+      const selection = readUrlSelection();
+      if (selection.datasetId == null) {
+        setCurrent(null);
+        setCurrentViewId(null);
+        setMode('view');
+        return;
+      }
+      openDataset(selection.datasetId, selection.viewId, 'none');
+    };
+    openFromUrl();
+    window.addEventListener('popstate', openFromUrl);
+    return () => window.removeEventListener('popstate', openFromUrl);
+  }, []);
 
   const handleCreated = async (id: number) => {
     await refreshList();
@@ -41,8 +104,43 @@ export default function App() {
   const handleDelete = async (id: number) => {
     await api.deleteDataset(id);
     message.success('已删除');
-    if (current?.id === id) setCurrent(null);
+    if (current?.id === id) {
+      setCurrent(null);
+      setCurrentViewId(null);
+      writeUrlSelection(null, null);
+    }
     await refreshList();
+  };
+
+  const handleNew = () => {
+    setCurrent(null);
+    setCurrentViewId(null);
+    setMode('new');
+    writeUrlSelection(null, null);
+  };
+
+  const handleViewChange = (viewId: number | null, replace = false) => {
+    if (!current) return;
+    setCurrentViewId(viewId);
+    writeUrlSelection(current.id, viewId, replace);
+  };
+
+  const openDatasetRename = () => {
+    if (!current) return;
+    setDatasetName(current.name);
+    setRenamingDataset(true);
+  };
+
+  const renameDataset = async () => {
+    if (!current || !datasetName.trim()) {
+      message.warning('请输入数据集名称');
+      return;
+    }
+    const updated = await api.updateDataset(current.id, { name: datasetName.trim() });
+    setCurrent(updated);
+    setRenamingDataset(false);
+    await refreshList();
+    message.success('数据集已重命名');
   };
 
   return (
@@ -56,7 +154,7 @@ export default function App() {
           <Title level={5} style={{ margin: '4px 0 12px' }}>
             📑 Markdown 表格查看器
           </Title>
-          <Button block type="primary" icon={<PlusOutlined />} onClick={() => setMode('new')}>
+          <Button block type="primary" icon={<PlusOutlined />} onClick={handleNew}>
             新建数据集
           </Button>
         </div>
@@ -99,17 +197,40 @@ export default function App() {
                 <Title level={4} style={{ margin: 0 }}>
                   {current.name}
                 </Title>
+                <Button size="small" type="text" icon={<EditOutlined />} onClick={openDatasetRename}>
+                  重命名
+                </Button>
                 <Text type="secondary">
                   {current.row_count} 行 · {current.columns.length} 列
                 </Text>
               </div>
-              <DataTable key={current.id} dataset={current} onUpdated={setCurrent} />
+              <DataTable
+                key={current.id}
+                dataset={current}
+                initialViewId={currentViewId}
+                onViewChange={handleViewChange}
+                onUpdated={setCurrent}
+              />
             </>
           ) : (
             <Empty description="选择左侧数据集，或点击「新建数据集」" style={{ marginTop: 80 }} />
           )}
         </Spin>
       </Content>
+      <Modal
+        title="重命名数据集"
+        open={renamingDataset}
+        onCancel={() => setRenamingDataset(false)}
+        onOk={renameDataset}
+        okText="保存"
+      >
+        <Input
+          value={datasetName}
+          onChange={(event) => setDatasetName(event.target.value)}
+          onPressEnter={renameDataset}
+          autoFocus
+        />
+      </Modal>
     </Layout>
   );
 }

@@ -38,12 +38,23 @@ export interface FilterCond {
   op: string; // 文本: contains/eq/notEq/startsWith ；数值: eq/gt/gte/lt/lte/between
   value: string;
   value2?: string; // between 时第二个值
+  valueMode?: 'literal' | 'column';
+  valueColumnKey?: string;
+}
+export interface FieldRelationTransform {
+  enabled: boolean;
+  leftColumnKey?: string;
+  op?: 'eq' | 'notEq' | 'gt' | 'gte' | 'lt' | 'lte';
+  rightColumnKey?: string;
+  trueValue?: string;
+  falseValue?: string;
 }
 export interface TransformConfig {
   enabled: boolean;
   sourceColumn?: string;
   fn?: string; // JS 表达式，入参 v / row
   mapping?: Record<string, string>;
+  relation?: FieldRelationTransform;
   groupBy?: boolean;
   aggregations?: Record<string, string>; // sum/avg/max/min/count/first
 }

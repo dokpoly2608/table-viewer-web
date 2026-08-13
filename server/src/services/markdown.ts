@@ -67,6 +67,15 @@ function splitRow(line: string): string[] {
   return s.split('|');
 }
 
+// 分隔行（如 `| --- |`、`| :-: |`、`| - |`、`| ==== |`）。
+// 每段 = 可选冒号 + 至少 1 个 `-=:` + 可选冒号；段间用 `|` 分隔；整行只含这些字符与空白。
+const SEP_RE = /^\s*\|?\s*:?[-=:]\s*[-=:\s]*:?\s*(\|\s*:?[-=:]?\s*[-=:\s]*:?\s*)*\|?\s*$/;
+/** 该行是否为 markdown 表格分隔行（含对齐标记） */
+function isSeparatorRow(line: string): boolean {
+  // 必须至少出现一个 `-` 或 `=`，避免把纯空白 / 纯 `|` 误判为分隔行
+  return SEP_RE.test(line) && /[-=]/.test(line);
+}
+
 /** 列名 → 稳定唯一 key：空白转下划线，去重加序号 */
 function makeUniqueKeys(names: string[]): string[] {
   const seen = new Map<string, number>();
@@ -84,23 +93,20 @@ function makeUniqueKeys(names: string[]): string[] {
 }
 
 export function parseMarkdownTable(md: string): ParsedTable {
+  // 遍历所有以 `|` 开头的行，剔除其中的分隔行（不再只跳第 2 行）。
+  // 分隔行出现在任何位置（含数据行之间）都不会污染数据。
   const lines = md
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter((l) => l.startsWith('|'));
+    .filter((l) => l.startsWith('|'))
+    .filter((l) => !isSeparatorRow(l));
 
   if (lines.length < 1) {
     throw new Error('未识别到 markdown 表格（需至少一行以 | 开头）');
   }
 
   const headerCells = splitRow(lines[0]);
-
-  // 第二行若是分隔行（| --- |）则跳过
-  const sepRe = /^\|?\s*:?-{2,}/;
-  let dataStart = 1;
-  if (lines.length >= 2 && sepRe.test(lines[1])) {
-    dataStart = 2;
-  }
+  const dataLines = lines.slice(1);
 
   const keys = makeUniqueKeys(headerCells.map((c) => c.trim()));
   const columns: Column[] = keys.map((k, i) => ({
@@ -111,8 +117,8 @@ export function parseMarkdownTable(md: string): ParsedTable {
   }));
 
   const rows: Record<string, string>[] = [];
-  for (let i = dataStart; i < lines.length; i++) {
-    const cells = splitRow(lines[i]);
+  for (const line of dataLines) {
+    const cells = splitRow(line);
     // 全空行跳过
     if (cells.every((c) => c.trim() === '')) continue;
     const row: Record<string, string> = {};

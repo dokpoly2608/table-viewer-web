@@ -27,37 +27,43 @@ function normalizeEmpty(v: string): string {
   return EMPTY_TOKENS.has(v) ? '' : v;
 }
 
-/** 推断一列的类型：任一非空值非数字 → text；否则按 整数>百分比>数字 优先级 */
-export function inferType(values: string[]): ColumnType {
+// 列名提示「这是百分比列」：pct / ratio / percent / 率 / 直接含 %
+const PCT_NAME_RE = /(pct|ratio|percent|%|率)/i;
+
+/**
+ * 推断一列类型：统一口径 = 先剥离尾随 % 再判定，避免「带%/不带% 混写」塌陷成 text。
+ * - 任一非空值（去 % 后）非数字 → text
+ * - 全为整数且无 % → integer
+ * - 任意值带 %（或列名提示百分比），且去 % 后全是数字 → percentage
+ * - 其余全数字 → number
+ */
+export function inferType(values: string[], titleHint?: string): ColumnType {
   let nonEmpty = 0;
-  let int = 0;
-  let num = 0;
-  let pct = 0;
+  let allInt = true;
+  let anyPct = false; // 是否有「原始带 %」的值
   for (const raw of values) {
     const v = (raw ?? '').trim();
     if (v === '') continue;
     nonEmpty++;
-    if (INT_RE.test(v)) {
-      int++;
-      num++;
-      continue;
+    if (PCT_RE.test(v)) anyPct = true; // 记录原始带 %
+    const stripped = v.replace(/%$/, '');
+    if (!NUM_RE.test(stripped)) {
+      return 'text'; // 去 % 后仍非数字 → 文本
     }
-    if (PCT_RE.test(v)) {
-      pct++;
-      num++;
-      continue;
-    }
-    if (NUM_RE.test(v)) {
-      num++;
-      continue;
-    }
-    return 'text'; // 出现任何非数字即判定文本
+    if (!INT_RE.test(stripped)) allInt = false;
   }
   if (nonEmpty === 0) return 'text';
-  if (int === nonEmpty) return 'integer';
-  if (pct === nonEmpty) return 'percentage';
-  if (num === nonEmpty) return 'number';
-  return 'text';
+  // 能走到这里说明去 % 后全是数字
+  // 全是整数、且没有 % 沾染、列名也不像百分比 → integer
+  if (allInt && !anyPct && !PCT_NAME_RE.test(titleHint ?? '')) return 'integer';
+  // 带过 %（哪怕混写）或列名提示百分比 → percentage
+  if (anyPct || PCT_NAME_RE.test(titleHint ?? '')) return 'percentage';
+  return 'number';
+}
+
+/** 把百分比值归一化为纯数字（剥离尾随 %），仅对 percentage 列使用 */
+function normalizePercent(v: string): string {
+  return v.replace(/%\s*$/, '');
 }
 
 function splitRow(line: string): string[] {
@@ -128,10 +134,21 @@ export function parseMarkdownTable(md: string): ParsedTable {
     rows.push(row);
   }
 
-  // 类型推断
+  // 类型推断（用列名做百分比提示）
   columns.forEach((col) => {
-    col.type = inferType(rows.map((r) => r[col.key]));
+    col.type = inferType(rows.map((r) => r[col.key]), col.title);
   });
+
+  // 百分比列归一化：剥离尾随 %，只存数字。渲染层统一加 %，避免 50%%。
+  if (columns.some((c) => c.type === 'percentage')) {
+    for (const row of rows) {
+      for (const col of columns) {
+        if (col.type !== 'percentage') continue;
+        const v = row[col.key];
+        if (v) row[col.key] = normalizePercent(v);
+      }
+    }
+  }
 
   return { columns, rows, rowCount: rows.length };
 }

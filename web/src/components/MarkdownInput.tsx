@@ -54,7 +54,7 @@ export default function MarkdownInput({
 
   return (
     <Card
-      title={replaceMode ? '替换数据（保留视图与列类型）' : '粘贴 markdown 表格'}
+      title={replaceMode ? '替换数据（保留视图与列类型）' : '粘贴表格数据'}
       style={{ maxWidth: 960 }}
     >
       <Space direction="vertical" style={{ width: '100%' }} size="middle">
@@ -68,7 +68,11 @@ export default function MarkdownInput({
         <TextArea
           value={md}
           onChange={(e) => setMd(e.target.value)}
-          placeholder={'| platform | cpu_cores | req_cnt |\n| --- | --- | --- |\n| Linux | 8 | 100 |'}
+          placeholder={
+            '支持自动识别：markdown 管道表 / CSV / TSV(Tab) / 空格对齐表 / JSON 数组\n\n' +
+            '| platform | cores |\n| --- | --- |\n| Linux | 8 |\n\n' +
+            '或 CSV：name,age\\nAlice,30\n或 JSON：[{\"name\":\"a\",\"age\":1}]'
+          }
           autoSize={{ minRows: 10, maxRows: 24 }}
           style={{ fontFamily: 'monospace' }}
         />

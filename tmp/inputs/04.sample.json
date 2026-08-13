@@ -1,0 +1,6 @@
+[
+  { "platform": "Linux aarch64", "cpu_cores": 8, "req_cnt": 32055128, "gmv_pct": "41.97%" },
+  { "platform": "iPhone", "cpu_cores": 4, "req_cnt": 28417218, "gmv_pct": "17.39" },
+  { "platform": "Win32", "cpu_cores": 8, "req_cnt": 9129464, "gmv_pct": "33.31%" },
+  { "platform": "MacIntel", "cpu_cores": 8, "req_cnt": 3236842, "meta": { "arch": "x86", "os": "mac" } }
+]

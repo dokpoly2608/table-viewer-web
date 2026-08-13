@@ -1,0 +1,5 @@
+name,platform,cpu_cores,gmv_pct
+Linux aarch64,Linux,8,41.97
+iPhone,iOS,4,17.39%
+Linux armv8l,Linux,8,29.18%
+Win32,Windows,8,33.31%

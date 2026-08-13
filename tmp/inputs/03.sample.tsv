@@ -1,0 +1,5 @@
+platform	cpu_cores	req_cnt	gmv_pct
+Linux aarch64	8	32055128	41.97
+iPhone	4	28417218	17.39
+Win32	8	9129464	33.31
+MacIntel	8	3236842	8.0

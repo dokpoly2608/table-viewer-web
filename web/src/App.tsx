@@ -11,7 +11,7 @@ import {
   Input,
   message,
 } from 'antd';
-import { PlusOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, EditOutlined, SwapOutlined } from '@ant-design/icons';
 import { api } from './api';
 import type { Dataset, DatasetListItem } from './types';
 import MarkdownInput from './components/MarkdownInput';
@@ -56,6 +56,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [renamingDataset, setRenamingDataset] = useState(false);
   const [datasetName, setDatasetName] = useState('');
+  const [replacingData, setReplacingData] = useState(false);
 
   const refreshList = async () => setList(await api.listDatasets());
 
@@ -143,6 +144,12 @@ export default function App() {
     message.success('数据集已重命名');
   };
 
+  const handleDataReplaced = async (updated: Dataset) => {
+    setCurrent(updated);
+    setReplacingData(false);
+    await refreshList();
+  };
+
   return (
     <Layout style={{ height: '100vh' }}>
       <Sider
@@ -200,6 +207,14 @@ export default function App() {
                 <Button size="small" type="text" icon={<EditOutlined />} onClick={openDatasetRename}>
                   重命名
                 </Button>
+                <Button
+                  size="small"
+                  type="text"
+                  icon={<SwapOutlined />}
+                  onClick={() => setReplacingData(true)}
+                >
+                  替换数据
+                </Button>
                 <Text type="secondary">
                   {current.row_count} 行 · {current.columns.length} 列
                 </Text>
@@ -230,6 +245,17 @@ export default function App() {
           onPressEnter={renameDataset}
           autoFocus
         />
+      </Modal>
+      <Modal
+        title="替换数据"
+        open={replacingData}
+        onCancel={() => setReplacingData(false)}
+        footer={null}
+        width={760}
+      >
+        {current && (
+          <MarkdownInput datasetId={current.id} onReplaced={handleDataReplaced} />
+        )}
       </Modal>
     </Layout>
   );

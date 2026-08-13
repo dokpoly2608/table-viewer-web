@@ -24,7 +24,7 @@ export const api = {
   getDataset: (id: number) => j<Dataset>(`/datasets/${id}`),
   createDataset: (name: string, markdown: string) =>
     j<Dataset>('/datasets', { method: 'POST', body: JSON.stringify({ name, markdown }) }),
-  updateDataset: (id: number, body: { name?: string; columns?: Column[] }) =>
+  updateDataset: (id: number, body: { name?: string; columns?: Column[]; markdown?: string }) =>
     j<Dataset>(`/datasets/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteDataset: (id: number) =>
     j<{ ok: boolean }>(`/datasets/${id}`, { method: 'DELETE' }),

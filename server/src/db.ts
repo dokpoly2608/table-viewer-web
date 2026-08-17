@@ -35,6 +35,14 @@ export interface ViewRow {
   updated_at: string;
 }
 
+export interface GlobalViewRow {
+  id: number;
+  name: string;
+  config: string; // JSON
+  created_at: string;
+  updated_at: string;
+}
+
 export function initSchema() {
   db.exec(`
     CREATE TABLE IF NOT EXISTS datasets (
@@ -55,6 +63,13 @@ export function initSchema() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (dataset_id) REFERENCES datasets(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS global_views (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      config TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     );
   `);
 }

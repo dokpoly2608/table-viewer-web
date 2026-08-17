@@ -4,6 +4,7 @@ import bodyParser from '@koa/bodyparser';
 import { initSchema } from './db.js';
 import datasetsRouter from './routes/datasets.js';
 import viewsRouter from './routes/views.js';
+import globalViewsRouter from './routes/globalViews.js';
 
 initSchema();
 
@@ -16,6 +17,7 @@ app.use(bodyParser({ jsonLimit: JSON_BODY_LIMIT }));
 
 app.use(datasetsRouter.routes()).use(datasetsRouter.allowedMethods());
 app.use(viewsRouter.routes()).use(viewsRouter.allowedMethods());
+app.use(globalViewsRouter.routes()).use(globalViewsRouter.allowedMethods());
 
 app.use(async (ctx) => {
   if (ctx.path === '/api/health') {

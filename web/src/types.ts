@@ -81,3 +81,12 @@ export interface ViewListItem {
   created_at: string;
   updated_at: string;
 }
+
+// —— 全局视图（跨数据集模板）——
+export interface GlobalView {
+  id: number;
+  name: string;
+  config: ViewConfig;
+  created_at: string;
+  updated_at: string;
+}

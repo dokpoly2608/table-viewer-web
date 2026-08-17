@@ -2,6 +2,7 @@ import type {
   Column,
   Dataset,
   DatasetListItem,
+  GlobalView,
   View,
   ViewConfig,
   ViewListItem,
@@ -39,4 +40,16 @@ export const api = {
   updateView: (id: number, body: { name?: string; config?: ViewConfig }) =>
     j<View>(`/views/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteView: (id: number) => j<{ ok: boolean }>(`/views/${id}`, { method: 'DELETE' }),
+
+  // —— global views ——
+  listGlobalViews: () => j<GlobalView[]>('/global-views'),
+  createGlobalView: (name: string, config: ViewConfig) =>
+    j<GlobalView>('/global-views', {
+      method: 'POST',
+      body: JSON.stringify({ name, config }),
+    }),
+  updateGlobalView: (id: number, body: { name?: string; config?: ViewConfig }) =>
+    j<GlobalView>(`/global-views/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteGlobalView: (id: number) =>
+    j<{ ok: boolean }>(`/global-views/${id}`, { method: 'DELETE' }),
 };

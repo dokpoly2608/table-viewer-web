@@ -1,7 +1,42 @@
-import type { Column, FilterCond, Sorter, TransformConfig } from './types';
+import type { Column, FilterCond, Sorter, TransformConfig, ViewConfig } from './types';
 
 export function isNumeric(col: Column): boolean {
   return col.type === 'integer' || col.type === 'number' || col.type === 'percentage';
+}
+
+/* ============ 视图配置 ↔ 当前列 匹配度（全局视图提示与应用前校验共用） ============ */
+
+/** 提取视图配置引用到的全部列 key（排序/筛选/变换/列宽/显隐） */
+export function extractReferencedKeys(config: ViewConfig): Set<string> {
+  const keys = new Set<string>();
+  for (const s of config.sorters ?? []) keys.add(s.columnKey);
+  for (const f of config.filters ?? []) {
+    keys.add(f.columnKey);
+    if (f.valueMode === 'column' && f.valueColumnKey) keys.add(f.valueColumnKey);
+  }
+  const t = config.transform;
+  if (t?.sourceColumn) keys.add(t.sourceColumn);
+  const rel = t?.relation;
+  if (rel?.enabled) {
+    if (rel.leftColumnKey) keys.add(rel.leftColumnKey);
+    if (rel.rightColumnKey) keys.add(rel.rightColumnKey);
+  }
+  for (const k of Object.keys(t?.aggregations ?? {})) keys.add(k);
+  for (const k of Object.keys(config.columnWidths ?? {})) keys.add(k);
+  for (const k of Object.keys(config.columnVisibility ?? {})) keys.add(k);
+  return keys;
+}
+
+/** 配置引用列与当前数据集列的匹配情况（matched/total） */
+export function matchColumns(
+  config: ViewConfig,
+  columns: Column[],
+): { matched: number; total: number } {
+  const current = new Set(columns.map((c) => c.key));
+  const refs = extractReferencedKeys(config);
+  let matched = 0;
+  for (const k of refs) if (current.has(k)) matched++;
+  return { matched, total: refs.size };
 }
 
 /* ============ 筛选 ============ */

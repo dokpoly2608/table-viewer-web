@@ -32,18 +32,30 @@ function readUrlSelection() {
   return {
     datasetId,
     viewId: datasetId == null ? null : parseId(params.get('view')),
+    globalViewId: datasetId == null ? null : parseId(params.get('gview')),
   };
 }
 
-function writeUrlSelection(datasetId: number | null, viewId: number | null, replace = false) {
+function writeUrlSelection(
+  datasetId: number | null,
+  viewId: number | null,
+  replace = false,
+  kind: 'view' | 'global' = 'view',
+) {
   const url = new URL(window.location.href);
   if (datasetId == null) {
     url.searchParams.delete('dataset');
     url.searchParams.delete('view');
+    url.searchParams.delete('gview');
   } else {
     url.searchParams.set('dataset', String(datasetId));
-    if (viewId == null) url.searchParams.delete('view');
-    else url.searchParams.set('view', String(viewId));
+    // view= 与 gview= 互斥：激活哪个留哪个
+    if (viewId == null) {
+      url.searchParams.delete(kind === 'global' ? 'gview' : 'view');
+    } else {
+      url.searchParams.delete(kind === 'global' ? 'view' : 'gview');
+      url.searchParams.set(kind === 'global' ? 'gview' : 'view', String(viewId));
+    }
   }
   window.history[replace ? 'replaceState' : 'pushState']({}, '', url);
 }
@@ -52,6 +64,7 @@ export default function App() {
   const [list, setList] = useState<DatasetListItem[]>([]);
   const [current, setCurrent] = useState<Dataset | null>(null);
   const [currentViewId, setCurrentViewId] = useState<number | null>(null);
+  const [currentGlobalViewId, setCurrentGlobalViewId] = useState<number | null>(null);
   const [mode, setMode] = useState<'view' | 'new'>('view');
   const [loading, setLoading] = useState(false);
   const [renamingDataset, setRenamingDataset] = useState(false);
@@ -64,14 +77,16 @@ export default function App() {
     id: number,
     viewId: number | null = null,
     historyMode: 'push' | 'replace' | 'none' = 'push',
+    globalViewId: number | null = null,
   ) => {
     setLoading(true);
     try {
       setCurrent(await api.getDataset(id));
       setCurrentViewId(viewId);
+      setCurrentGlobalViewId(globalViewId);
       setMode('view');
       if (historyMode !== 'none') {
-        writeUrlSelection(id, viewId, historyMode === 'replace');
+        writeUrlSelection(id, viewId ?? globalViewId, historyMode === 'replace', viewId != null ? 'view' : 'global');
       }
     } catch (e) {
       message.error('加载失败：' + (e as Error).message);
@@ -87,10 +102,11 @@ export default function App() {
       if (selection.datasetId == null) {
         setCurrent(null);
         setCurrentViewId(null);
+        setCurrentGlobalViewId(null);
         setMode('view');
         return;
       }
-      openDataset(selection.datasetId, selection.viewId, 'none');
+      openDataset(selection.datasetId, selection.viewId, 'none', selection.globalViewId);
     };
     openFromUrl();
     window.addEventListener('popstate', openFromUrl);
@@ -108,6 +124,7 @@ export default function App() {
     if (current?.id === id) {
       setCurrent(null);
       setCurrentViewId(null);
+      setCurrentGlobalViewId(null);
       writeUrlSelection(null, null);
     }
     await refreshList();
@@ -116,14 +133,26 @@ export default function App() {
   const handleNew = () => {
     setCurrent(null);
     setCurrentViewId(null);
+    setCurrentGlobalViewId(null);
     setMode('new');
     writeUrlSelection(null, null);
   };
 
-  const handleViewChange = (viewId: number | null, replace = false) => {
+  const handleViewChange = (
+    viewId: number | null,
+    replace = false,
+    kind: 'view' | 'global' = 'view',
+  ) => {
     if (!current) return;
-    setCurrentViewId(viewId);
-    writeUrlSelection(current.id, viewId, replace);
+    if (kind === 'global') {
+      setCurrentGlobalViewId(viewId);
+      // 激活全局视图时清掉数据集视图选中
+      if (viewId != null) setCurrentViewId(null);
+    } else {
+      setCurrentViewId(viewId);
+      if (viewId != null) setCurrentGlobalViewId(null);
+    }
+    writeUrlSelection(current.id, viewId, replace, kind);
   };
 
   const openDatasetRename = () => {
@@ -223,6 +252,7 @@ export default function App() {
                 key={current.id}
                 dataset={current}
                 initialViewId={currentViewId}
+                initialGlobalViewId={currentGlobalViewId}
                 onViewChange={handleViewChange}
                 onUpdated={setCurrent}
               />

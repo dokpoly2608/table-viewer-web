@@ -49,12 +49,14 @@ function ResizableTitle(props: any) {
 export default function DataTable({
   dataset,
   initialViewId,
+  initialGlobalViewId,
   onViewChange,
   onUpdated,
 }: {
   dataset: Dataset;
   initialViewId: number | null;
-  onViewChange: (viewId: number | null, replace?: boolean) => void;
+  initialGlobalViewId: number | null;
+  onViewChange: (viewId: number | null, replace?: boolean, kind?: 'view' | 'global') => void;
   onUpdated: (d: Dataset) => void;
 }) {
   const [widths, setWidths] = useState<Record<string, number>>({});
@@ -146,7 +148,9 @@ export default function DataTable({
       <div style={{ marginBottom: 8 }}>
         <ViewManager
           datasetId={dataset.id}
+          columns={dataset.columns}
           initialViewId={initialViewId}
+          initialGlobalViewId={initialGlobalViewId}
           viewConfig={viewConfig}
           onApply={applyView}
           onViewChange={onViewChange}
